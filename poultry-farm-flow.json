@@ -1,0 +1,529 @@
+[
+ {
+  "id": "tab_poultry",
+  "type": "tab",
+  "label": "Poultry Farm",
+  "disabled": false,
+  "info": "Reads the ThingSpeak channel and controls the pump over MQTT"
+ },
+ {
+  "id": "cmt1",
+  "type": "comment",
+  "z": "tab_poultry",
+  "name": "DATA: ThingSpeak -> dashboard (every 20 s)",
+  "info": "",
+  "x": 230,
+  "y": 60,
+  "wires": []
+ },
+ {
+  "id": "inj1",
+  "type": "inject",
+  "z": "tab_poultry",
+  "name": "Every 20 s",
+  "props": [],
+  "repeat": "20",
+  "crontab": "",
+  "once": true,
+  "onceDelay": "2",
+  "topic": "",
+  "x": 150,
+  "y": 120,
+  "wires": [
+   [
+    "http1"
+   ]
+  ]
+ },
+ {
+  "id": "http1",
+  "type": "http request",
+  "z": "tab_poultry",
+  "name": "Read last ThingSpeak entry",
+  "method": "GET",
+  "ret": "obj",
+  "paytoqs": "ignore",
+  "url": "https://api.thingspeak.com/channels/3608602/feeds/last.json?api_key=YOUR_READ_API_KEY",
+  "tls": "",
+  "persist": false,
+  "proxy": "",
+  "insecureHTTPParser": false,
+  "authType": "",
+  "senderr": false,
+  "headers": [],
+  "x": 370,
+  "y": 120,
+  "wires": [
+   [
+    "fn1",
+    "dbg1"
+   ]
+  ]
+ },
+ {
+  "id": "dbg1",
+  "type": "debug",
+  "z": "tab_poultry",
+  "name": "Raw ThingSpeak data",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 620,
+  "y": 60,
+  "wires": []
+ },
+ {
+  "id": "fn1",
+  "type": "function",
+  "z": "tab_poultry",
+  "name": "Parse fields and alerts",
+  "func": "// Parse the latest ThingSpeak entry and split it to the dashboard widgets\nconst d = msg.payload;\nif (!d || d.field1 === undefined || d.field1 === null) {\n    node.status({fill: \"red\", shape: \"ring\", text: \"no data\"});\n    return null;\n}\n\nconst water   = Number(d.field1);\nconst feed    = Number(d.field2);\nconst pump    = Number(d.field3);\nconst feedLow = Number(d.field4);\nconst fault   = Number(d.field5);\n\nconst faultNames = {\n    0: \"OK\",\n    1: \"Feed sensor fault (HC-SR04)\",\n    2: \"Water sensor fault (Model S)\",\n    3: \"Pump timeout\"\n};\nconst faultText = faultNames[fault] || (\"Unknown fault \" + fault);\n\n// Alerts for the farmer\nconst alerts = [];\nif (water < 20)   alerts.push(\"Low water: \" + water + \"%\");\nif (water >= 95)  alerts.push(\"Water tank is full\");\nif (feedLow === 1) alerts.push(\"Low feed: \" + feed + \"%\");\nif (fault !== 0)  alerts.push(faultText);\n\n// Show a notification only when the alerts change (not every 20 s)\nconst text = alerts.join(\" | \");\nconst last = context.get(\"lastAlert\") || \"\";\ncontext.set(\"lastAlert\", text);\nconst notification = (text && text !== last) ? { payload: text } : null;\n\nconst time = new Date(d.created_at).toLocaleTimeString();\nnode.status({fill: \"green\", shape: \"dot\", text: \"entry #\" + d.entry_id + \" at \" + time});\n\nreturn [\n    { payload: water },\n    { payload: feed },\n    { payload: pump ? \"ON\" : \"OFF\" },\n    { payload: feedLow ? \"LOW\" : \"OK\" },\n    { payload: faultText },\n    { payload: time + \" (entry #\" + d.entry_id + \")\" },\n    notification\n];",
+  "outputs": 7,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 620,
+  "y": 220,
+  "outputLabels": [
+   "water %",
+   "feed %",
+   "pump",
+   "feed status",
+   "fault",
+   "last update",
+   "alert"
+  ],
+  "wires": [
+   [
+    "g_water"
+   ],
+   [
+    "g_feed"
+   ],
+   [
+    "t_pump"
+   ],
+   [
+    "t_feed"
+   ],
+   [
+    "t_fault"
+   ],
+   [
+    "t_time"
+   ],
+   [
+    "notif1"
+   ]
+  ]
+ },
+ {
+  "id": "g_water",
+  "type": "ui-gauge",
+  "z": "tab_poultry",
+  "name": "Water level",
+  "group": "grp_water",
+  "order": 1,
+  "width": 3,
+  "height": 3,
+  "gtype": "gauge-half",
+  "gstyle": "needle",
+  "title": "Water level",
+  "units": "%",
+  "icon": "",
+  "prefix": "",
+  "suffix": "",
+  "segments": [
+   {
+    "from": "0",
+    "color": "#e53935"
+   },
+   {
+    "from": "20",
+    "color": "#43a047"
+   },
+   {
+    "from": "95",
+    "color": "#1e88e5"
+   }
+  ],
+  "min": 0,
+  "max": "100",
+  "sizeThickness": 16,
+  "sizeGap": 4,
+  "sizeKeyThickness": 8,
+  "styleRounded": true,
+  "styleGlow": false,
+  "className": "",
+  "x": 900,
+  "y": 120,
+  "wires": []
+ },
+ {
+  "id": "g_feed",
+  "type": "ui-gauge",
+  "z": "tab_poultry",
+  "name": "Feed level",
+  "group": "grp_feed",
+  "order": 1,
+  "width": 3,
+  "height": 3,
+  "gtype": "gauge-half",
+  "gstyle": "needle",
+  "title": "Feed level",
+  "units": "%",
+  "icon": "",
+  "prefix": "",
+  "suffix": "",
+  "segments": [
+   {
+    "from": "0",
+    "color": "#e53935"
+   },
+   {
+    "from": "25",
+    "color": "#43a047"
+   }
+  ],
+  "min": 0,
+  "max": "100",
+  "sizeThickness": 16,
+  "sizeGap": 4,
+  "sizeKeyThickness": 8,
+  "styleRounded": true,
+  "styleGlow": false,
+  "className": "",
+  "x": 900,
+  "y": 160,
+  "wires": []
+ },
+ {
+  "id": "t_pump",
+  "type": "ui-text",
+  "z": "tab_poultry",
+  "group": "grp_water",
+  "order": 2,
+  "width": 0,
+  "height": 0,
+  "name": "Pump state",
+  "label": "Pump",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "x": 900,
+  "y": 200,
+  "wires": []
+ },
+ {
+  "id": "t_feed",
+  "type": "ui-text",
+  "z": "tab_poultry",
+  "group": "grp_feed",
+  "order": 2,
+  "width": 0,
+  "height": 0,
+  "name": "Feed status",
+  "label": "Feed status",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "x": 900,
+  "y": 240,
+  "wires": []
+ },
+ {
+  "id": "t_fault",
+  "type": "ui-text",
+  "z": "tab_poultry",
+  "group": "grp_system",
+  "order": 1,
+  "width": 0,
+  "height": 0,
+  "name": "System status",
+  "label": "System",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "x": 900,
+  "y": 280,
+  "wires": []
+ },
+ {
+  "id": "t_time",
+  "type": "ui-text",
+  "z": "tab_poultry",
+  "group": "grp_system",
+  "order": 2,
+  "width": 0,
+  "height": 0,
+  "name": "Last update",
+  "label": "Last update",
+  "format": "{{msg.payload}}",
+  "layout": "row-spread",
+  "style": false,
+  "font": "",
+  "fontSize": 16,
+  "color": "#717171",
+  "wrapText": false,
+  "className": "",
+  "x": 900,
+  "y": 320,
+  "wires": []
+ },
+ {
+  "id": "notif1",
+  "type": "ui-notification",
+  "z": "tab_poultry",
+  "ui": "base1",
+  "position": "top right",
+  "colorDefault": true,
+  "color": "#000000",
+  "displayTime": "6",
+  "showCountdown": true,
+  "outputs": 0,
+  "allowDismiss": true,
+  "dismissText": "Close",
+  "raw": false,
+  "className": "",
+  "name": "Farm alert",
+  "x": 900,
+  "y": 360,
+  "wires": []
+ },
+ {
+  "id": "cmt2",
+  "type": "comment",
+  "z": "tab_poultry",
+  "name": "CONTROL: dashboard switch -> MQTT -> ESP32 pump",
+  "info": "",
+  "x": 250,
+  "y": 440,
+  "wires": []
+ },
+ {
+  "id": "sw_pump",
+  "type": "ui-switch",
+  "z": "tab_poultry",
+  "name": "Pump switch",
+  "label": "Pump ON / OFF",
+  "group": "grp_water",
+  "order": 3,
+  "width": 0,
+  "height": 0,
+  "passthru": false,
+  "topic": "pump",
+  "topicType": "str",
+  "style": "",
+  "className": "",
+  "layout": "row-spread",
+  "clickableArea": "switch",
+  "decouple": "false",
+  "onvalue": "ON",
+  "onvalueType": "str",
+  "onicon": "",
+  "oncolor": "",
+  "offvalue": "OFF",
+  "offvalueType": "str",
+  "officon": "",
+  "offcolor": "",
+  "x": 150,
+  "y": 500,
+  "wires": [
+   [
+    "mqtt_out",
+    "dbg2"
+   ]
+  ]
+ },
+ {
+  "id": "mqtt_out",
+  "type": "mqtt out",
+  "z": "tab_poultry",
+  "name": "Pump command",
+  "topic": "poultry-farm-3608602/pump/cmd",
+  "qos": "1",
+  "retain": "false",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "broker1",
+  "x": 420,
+  "y": 500,
+  "wires": []
+ },
+ {
+  "id": "dbg2",
+  "type": "debug",
+  "z": "tab_poultry",
+  "name": "Command sent",
+  "active": true,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "statusVal": "",
+  "statusType": "auto",
+  "x": 410,
+  "y": 560,
+  "wires": []
+ },
+ {
+  "id": "broker1",
+  "type": "mqtt-broker",
+  "name": "HiveMQ public broker",
+  "broker": "broker.hivemq.com",
+  "port": "1883",
+  "clientid": "",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true,
+  "autoUnsubscribe": true,
+  "birthTopic": "",
+  "birthQos": "0",
+  "birthPayload": "",
+  "closeTopic": "",
+  "closeQos": "0",
+  "closePayload": "",
+  "willTopic": "",
+  "willQos": "0",
+  "willPayload": ""
+ },
+ {
+  "id": "base1",
+  "type": "ui-base",
+  "name": "Poultry Farm",
+  "path": "/dashboard",
+  "includeClientData": true,
+  "acceptsClientConfig": [
+   "ui-notification",
+   "ui-control"
+  ],
+  "showPathInSidebar": false,
+  "navigationStyle": "default",
+  "titleBarStyle": "default"
+ },
+ {
+  "id": "theme1",
+  "type": "ui-theme",
+  "name": "Farm theme",
+  "colors": {
+   "surface": "#2e7d32",
+   "primary": "#2e7d32",
+   "bgPage": "#eef2ec",
+   "groupBg": "#ffffff",
+   "groupOutline": "#cfd8cc"
+  },
+  "sizes": {
+   "density": "default",
+   "pagePadding": "12px",
+   "groupGap": "12px",
+   "groupBorderRadius": "8px",
+   "widgetGap": "12px"
+  }
+ },
+ {
+  "id": "page1",
+  "type": "ui-page",
+  "name": "Smart Poultry Farm",
+  "ui": "base1",
+  "path": "/farm",
+  "icon": "home",
+  "layout": "grid",
+  "theme": "theme1",
+  "breakpoints": [
+   {
+    "name": "Default",
+    "px": "0",
+    "cols": "3"
+   },
+   {
+    "name": "Tablet",
+    "px": "576",
+    "cols": "6"
+   },
+   {
+    "name": "Small Desktop",
+    "px": "768",
+    "cols": "9"
+   },
+   {
+    "name": "Desktop",
+    "px": "1024",
+    "cols": "12"
+   }
+  ],
+  "order": 1,
+  "className": "",
+  "visible": "true",
+  "disabled": "false"
+ },
+ {
+  "id": "grp_water",
+  "type": "ui-group",
+  "name": "Water tank",
+  "page": "page1",
+  "width": "4",
+  "height": "1",
+  "order": 1,
+  "showTitle": true,
+  "className": "",
+  "visible": "true",
+  "disabled": "false",
+  "groupType": "default"
+ },
+ {
+  "id": "grp_feed",
+  "type": "ui-group",
+  "name": "Feed hopper",
+  "page": "page1",
+  "width": "4",
+  "height": "1",
+  "order": 2,
+  "showTitle": true,
+  "className": "",
+  "visible": "true",
+  "disabled": "false",
+  "groupType": "default"
+ },
+ {
+  "id": "grp_system",
+  "type": "ui-group",
+  "name": "System",
+  "page": "page1",
+  "width": "4",
+  "height": "1",
+  "order": 3,
+  "showTitle": true,
+  "className": "",
+  "visible": "true",
+  "disabled": "false",
+  "groupType": "default"
+ }
+]
