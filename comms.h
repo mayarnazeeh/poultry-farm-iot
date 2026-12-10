@@ -21,6 +21,8 @@ PubSubClient mqtt(mqttNet);
 
 unsigned long lastWiFiRetry = 0;
 unsigned long lastMqttRetry = 0;
+unsigned long wifiTestPauseUntil = 0;   // set by the "wifi off" test command
+bool mqttWasConnected = false;
 
 // First connection at start-up. Waits at most 15 s, then continues without Wi-Fi (offline mode).
 void connectWiFi() {
@@ -41,6 +43,7 @@ void connectWiFi() {
 
 // Called every loop: if Wi-Fi is lost, try again every WIFI_RETRY_MS without blocking the farm logic.
 void maintainWiFi() {
+  if (millis() < wifiTestPauseUntil) return;   // test mode: Wi-Fi deliberately off
   if (WiFi.status() != WL_CONNECTED && millis() - lastWiFiRetry >= WIFI_RETRY_MS) {
     lastWiFiRetry = millis();
     Serial.println("WiFi lost, reconnecting...");
@@ -99,17 +102,26 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
 void setupMqtt() {
   mqtt.setServer(MQTT_BROKER, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
+  mqtt.setKeepAlive(30);
 }
 
 // Called every loop: keeps the MQTT connection alive, reconnects every 5 s, never blocks for long.
 void maintainMqtt() {
   if (WiFi.status() != WL_CONNECTED) return;
+
+  // Log why the connection dropped (-3 = connection lost, -4 = timeout)
+  if (mqttWasConnected && !mqtt.connected()) {
+    Serial.println("MQTT disconnected, reason code: " + String(mqtt.state()));
+    mqttWasConnected = false;
+  }
+
   if (!mqtt.connected() && millis() - lastMqttRetry >= 5000) {
     lastMqttRetry = millis();
-    String clientId = "poultry-esp32-" + String((uint32_t)ESP.getEfuseMac(), HEX);
+    String clientId = "poultry-esp32-" + String(random(0xffffff), HEX);   // random name, so it never clashes
     Serial.print("Connecting to MQTT... ");
     if (mqtt.connect(clientId.c_str())) {
       Serial.println("connected");
+      mqttWasConnected = true;
       mqtt.subscribe(MQTT_CMD_TOPIC, 1);
       mqtt.publish(MQTT_STATE_TOPIC, pumpState ? "ON" : "OFF", true);
     } else {
