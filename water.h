@@ -3,7 +3,7 @@
 // Water tank level (Water Level Sensor Model S) and the pump (relay + blue LED).
 //
 // DO NOT rename these variables or functions: sketch.ino and comms.h use them.
-// Fill in the parts marked TODO. Do not use delay().
+// Do not use delay().
 
 #include "pins.h"
 #include "config.h"
@@ -37,16 +37,30 @@ void waterSetup() {
 
 // Called on every loop.
 void waterUpdate() {
-  // TODO (Raghad):
-  //  1. Read analogRead(WATER_SENSOR_PIN) and convert it to % with
-  //     map(raw, WATER_RAW_EMPTY, WATER_RAW_FULL, 0, 100) and constrain(0, 100)
-  //  2. Impossible reading -> waterFault = FAULT_WATER_SENSOR and setPump(false)
-  //  3. waterLow = 1 when waterLevel < WATER_LOW_PCT
-  //  4. tankFull = 1 when waterLevel >= WATER_FULL_PCT, and then setPump(false)
-  //  5. Pump ON longer than PUMP_TIMEOUT_MS -> setPump(false) and waterFault = FAULT_PUMP_TIMEOUT
+  // 1. Read the sensor (0-4095)
+  int raw = analogRead(WATER_SENSOR_PIN);
 
-  waterLevel = 60;              // DUMMY value until the real code is written
+  // 2. Impossible reading: report a sensor fault and stop the pump
+  if (raw > 4090) {
+    waterFault = FAULT_WATER_SENSOR;
+    setPump(false);
+    return;
+  }
+  if (waterFault == FAULT_WATER_SENSOR) waterFault = FAULT_NONE;   // sensor works again
+
+  // 3. Convert the reading to % and check the low and full limits
+  waterLevel = constrain(map(raw, WATER_RAW_EMPTY, WATER_RAW_FULL, 0, 100), 0, 100);
   waterLow = (waterLevel < WATER_LOW_PCT) ? 1 : 0;
   tankFull = (waterLevel >= WATER_FULL_PCT) ? 1 : 0;
+
+  // 4. Tank full: stop the pump automatically
   if (tankFull && pumpState) setPump(false);
+
+  // 5. Pump ran too long: stop it and report a fault.
+  //    The fault clears when the pump is started again or the tank is full.
+  if (waterFault == FAULT_PUMP_TIMEOUT && (pumpState || tankFull)) waterFault = FAULT_NONE;
+  if (pumpState && millis() - pumpStartedAt > PUMP_TIMEOUT_MS) {
+    setPump(false);
+    waterFault = FAULT_PUMP_TIMEOUT;
+  }
 }
