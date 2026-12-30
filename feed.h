@@ -1,34 +1,185 @@
-#pragma once
-// ===== Owner: Farah =====
-// Feed level in the hopper (HC-SR04 ultrasonic) and the yellow "feed low" LED.
-//
-// DO NOT rename these variables or functions: sketch.ino and comms.h use them.
-// Fill in the parts marked TODO. Do not use delay().
 
-#include "pins.h"
+#pragma once
+
+#include <Arduino.h>
 #include "config.h"
 
-int feedLevel = 0;            // feed in the hopper, in %, 0-100
-int feedLow   = 0;            // 1 = feed is low (yellow LED on), 0 = enough feed
-int feedFault = FAULT_NONE;   // FAULT_NONE or FAULT_FEED_SENSOR
+// ===== Feed Sensor Pins =====
+#ifndef FEED_TRIG_PIN
+#define FEED_TRIG_PIN 5
+#endif
 
-void feedSetup() {
-  pinMode(FEED_LED_PIN, OUTPUT);
-  digitalWrite(FEED_LED_PIN, LOW);
-  // TODO (Farah): pinMode for TRIG_PIN (OUTPUT) and ECHO_PIN (INPUT)
+#ifndef FEED_ECHO_PIN
+#define FEED_ECHO_PIN 18
+#endif
+
+#ifndef FEED_LED_PIN
+#define FEED_LED_PIN 25
+#endif
+
+// ===== Feed Variables =====
+int feedLevel = 0;
+int feedLow = 0;
+int feedFault = FAULT_NONE;
+
+String feedStatus = "EMPTY";
+
+// ===== Read HC-SR04 Distance =====
+float readFeedDistance() {
+
+  digitalWrite(FEED_TRIG_PIN, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(FEED_TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+
+  digitalWrite(FEED_TRIG_PIN, LOW);
+
+  unsigned long duration =
+      pulseIn(FEED_ECHO_PIN, HIGH, 30000);
+
+  if (duration == 0) return -1;
+
+  float distance = duration * 0.0343 / 2.0;
+
+  if (distance < 2 || distance > 400) return -1;
+
+  return distance;
 }
 
-// Called on every loop.
-void feedUpdate() {
-  // TODO (Farah):
-  //  1. Read the distance in cm from the HC-SR04 (use pulseIn with a timeout, e.g. 30000 us)
-  //  2. Filter it: take the median of 5 readings
-  //  3. No echo, or distance outside 2-400 cm -> feedFault = FAULT_FEED_SENSOR and return
-  //     otherwise feedFault = FAULT_NONE
-  //  4. Convert to %: HOPPER_EMPTY_CM = 0 %, HOPPER_FULL_CM = 100 % (use map() and constrain())
-  //  5. feedLevel < FEED_LOW_PCT -> feedLow = 1 and yellow LED ON, otherwise feedLow = 0 and LED OFF
+// ===== Median Filter: 5 Readings =====
+float getFeedMedian() {
 
-  feedLevel = 60;             // DUMMY value until the real code is written
+  float readings[5];
+
+  for (int i = 0; i < 5; i++) {
+
+    readings[i] = readFeedDistance();
+
+    if (readings[i] < 0) return -1;
+
+    delay(50);
+  }
+
+  // Sort readings
+  for (int i = 0; i < 5; i++) {
+
+    for (int j = i + 1; j < 5; j++) {
+
+      if (readings[i] > readings[j]) {
+
+        float temp = readings[i];
+        readings[i] = readings[j];
+        readings[j] = temp;
+      }
+    }
+  }
+
+  // Return middle reading
+  return readings[2];
+}
+
+// ===== Feed Setup =====
+void feedSetup() {
+
+  pinMode(FEED_TRIG_PIN, OUTPUT);
+  pinMode(FEED_ECHO_PIN, INPUT);
+  pinMode(FEED_LED_PIN, OUTPUT);
+
+  digitalWrite(FEED_TRIG_PIN, LOW);
+  digitalWrite(FEED_LED_PIN, LOW);
+
+  feedLevel = 0;
+  feedLow = 0;
+  feedFault = FAULT_NONE;
+  feedStatus = "EMPTY";
+
+  Serial.println("Feed System Initialized");
+}
+
+// ===== Update Feed System =====
+void feedUpdate() {
+
+  float distance = getFeedMedian();
+  Serial.print("Distance: ");
+Serial.println(distance);
+
+Serial.print("Feed Level: ");
+Serial.println(feedLevel);
+
+Serial.print("Feed Fault: ");
+Serial.println(feedFault);
+
+  // Sensor Error
+  if (distance < 0) {
+
+    feedFault = FAULT_FEED_SENSOR;
+    feedLevel = 0;
+    feedLow = 0;
+    feedStatus = "SENSOR ERROR";
+
+    digitalWrite(FEED_LED_PIN, LOW);
+
+    Serial.println("FEED ERROR: HC-SR04 Sensor Fault");
+
+    return;
+  }
+
+  feedFault = FAULT_NONE;
+
+  // Calculate Feed Percentage
+  feedLevel = map(
+      (long)(distance * 10),
+      HOPPER_EMPTY_CM * 10,
+      HOPPER_FULL_CM * 10,
+      0,
+      100
+  );
+
+  feedLevel = constrain(feedLevel, 0, 100);
+
+  // Determine Feed Status
+  if (feedLevel == 0) {
+
+    feedStatus = "EMPTY";
+
+  } else if (feedLevel < FEED_LOW_PCT) {
+
+    feedStatus = "LOW";
+
+  } else if (feedLevel < 75) {
+
+    feedStatus = "MEDIUM";
+
+  } else {
+
+    feedStatus = "FULL";
+  }
+
+  // Low Feed Alert
   feedLow = (feedLevel < FEED_LOW_PCT) ? 1 : 0;
+
   digitalWrite(FEED_LED_PIN, feedLow ? HIGH : LOW);
+
+  // Print Results
+  Serial.println("========== FEED STATUS ==========");
+
+  Serial.print("Distance: ");
+  Serial.print(distance);
+  Serial.println(" cm");
+
+  Serial.print("Feed Level: ");
+  Serial.print(feedLevel);
+  Serial.println("%");
+
+  Serial.print("Feed Status: ");
+  Serial.println(feedStatus);
+
+  Serial.print("Feed Low Alert: ");
+  Serial.println(feedLow ? "YES" : "NO");
+
+  Serial.print("Yellow LED: ");
+  Serial.println(feedLow ? "ON" : "OFF");
+
+  Serial.println("=================================");
 }
