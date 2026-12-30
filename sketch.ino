@@ -102,8 +102,8 @@ void loop() {
 
   if (lastSend == 0 || millis() - lastSend >= SEND_INTERVAL_MS) {
     lastSend = millis();
-    Serial.printf("water=%d%%  feed=%d%%  pump=%d  feedLow=%d  fault=%d  wifi=%s\n",
-                  waterLevel, feedLevel, pumpState, feedLow, fault,
+    Serial.printf("water=%d%%  bigFeeder=%d%% (%s)  smallFeeder=%d%%  pump=%d  feedLow=%d  fault=%d  wifi=%s\n",
+                  waterLevel, feedLevel, feedStatus.c_str(), trayLevel, pumpState, feedLow, fault,
                   WiFi.status() == WL_CONNECTED ? "online" : "OFFLINE");
     sendToThingSpeak(waterLevel, feedLevel, pumpState, feedLow, fault);
   }
