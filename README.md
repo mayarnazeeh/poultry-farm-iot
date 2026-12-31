@@ -1,7 +1,7 @@
 # Smart Poultry Farm (IoT project)
 
 ESP32 system that monitors the drinking-water tank and two feeders (big and small) in a poultry farm.
-It alerts the farmer when water or feed is low, stops the pump automatically when the tank is full,
+It alerts the farmer when water or feed is low, runs the pump automatically in AUTO mode (ON below 20%, OFF at 95%),
 detects sensor faults, and lets the farmer switch the pump on or off remotely from a Node-RED dashboard over MQTT.
 
 - **Simulation:** Wokwi – https://wokwi.com/projects/482403502759913473
@@ -36,6 +36,7 @@ Relay/pump, LEDs, buzzer <-------- ESP32 <==MQTT pump/cmd, pump/state==> MQTT br
 | `secrets.example.h` | Copy to `secrets.h` and add your Wi-Fi and ThingSpeak Write API key (`secrets.h` is never committed) |
 | `poultry-farm-flow.json` | Node-RED flow (dashboard + MQTT control) |
 | `node-red/history-and-log.json` | Node-RED add-on: history chart + local CSV log |
+| `node-red/auto-mode-and-small-feeder.json` | Node-RED add-on: AUTO/MANUAL switch + small feeder gauge |
 | `mosquitto/poultry.conf` | Local Mosquitto broker with a bridge to HiveMQ |
 
 ## Pins
@@ -60,25 +61,29 @@ On real hardware each HC-SR04 Echo goes through a 1 kΩ / 2 kΩ voltage divider 
 | 3 | pump_state (0/1) |
 | 4 | feed_low (0/1) |
 | 5 | fault_code (0 OK, 1 feed sensor, 2 water sensor, 3 pump timeout) |
+| 6 | small_feeder (%) |
 
 ## MQTT topics
 | Topic | Publisher | Subscriber | Payload |
 |---|---|---|---|
 | `poultry-farm-3608602/pump/cmd` | Node-RED | ESP32 | `ON` / `OFF` |
 | `poultry-farm-3608602/pump/state` (retained) | ESP32 | Node-RED | `ON` / `OFF` |
+| `poultry-farm-3608602/pump/mode` | Node-RED | ESP32 | `AUTO` / `MANUAL` |
+| `poultry-farm-3608602/pump/modestate` (retained) | ESP32 | Node-RED | `AUTO` / `MANUAL` |
 
 ## Reproduce the demo
 1. Open the Wokwi link and press **Play** (Wi-Fi: Wokwi-GUEST). Readings reach ThingSpeak every 20 s.
 2. For your own channel: copy `secrets.example.h` to `secrets.h` and set `TS_WRITE_API_KEY`.
 3. Install Node.js and Node-RED (`npm install -g node-red`), then in Node-RED install `@flowfuse/node-red-dashboard`.
-4. Import `poultry-farm-flow.json` (and optionally `node-red/history-and-log.json`), set the ThingSpeak **Read** API key in the HTTP request node, and **Deploy**.
+4. Import `poultry-farm-flow.json` (and the two add-ons in `node-red/`), set the ThingSpeak **Read** API key in the HTTP request node, and **Deploy**.
 5. Open `http://127.0.0.1:1880/dashboard/farm`.
 6. Optional local broker: install Mosquitto, run `mosquitto -c poultry.conf -v`, and set the Node-RED MQTT broker to `localhost:1883`.
 
 ## Test it (in Wokwi)
 | Action | Expected |
 |---|---|
-| Potentiometer near the top (≥ 95%) | Tank full, pump OFF, dashboard ON refused |
+| Potentiometer low (< 20%) in AUTO | `AUTO: water low, pump ON` |
+| Potentiometer near the top (≥ 95%, not fully up) | Tank full, pump OFF, dashboard ON refused |
 | Potentiometer low (< 20%) | Low-water alert |
 | Potentiometer fully up (4095) | fault=2, buzzer + red LED, pump forced OFF |
 | Big feeder distance 27 cm | Feed LOW, yellow LED on |

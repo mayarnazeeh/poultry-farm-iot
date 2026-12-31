@@ -14,6 +14,7 @@ int  tankFull   = 0;            // 1 = at or above WATER_FULL_PCT
 int  pumpState  = 0;            // 1 = pump ON, 0 = pump OFF
 int  waterFault = FAULT_NONE;   // FAULT_NONE, FAULT_WATER_SENSOR or FAULT_PUMP_TIMEOUT
 unsigned long pumpStartedAt = 0;
+int  autoMode   = AUTO_MODE_DEFAULT;   // 1 = AUTO (the ESP32 runs the pump by itself), 0 = MANUAL (dashboard only)
 
 // Turns the pump on or off. Used by the dashboard ON/OFF commands too.
 // Safety: refuses to turn ON when the tank is full or the sensor is faulty. Returns true if done.
@@ -53,7 +54,7 @@ void waterUpdate() {
   waterLow = (waterLevel < WATER_LOW_PCT) ? 1 : 0;
   tankFull = (waterLevel >= WATER_FULL_PCT) ? 1 : 0;
 
-  // 4. Tank full: stop the pump automatically
+  // 4. Tank full: stop the pump automatically (AUTO and MANUAL)
   if (tankFull && pumpState) setPump(false);
 
   // 5. Pump ran too long: stop it and report a fault.
@@ -62,5 +63,12 @@ void waterUpdate() {
   if (pumpState && millis() - pumpStartedAt > PUMP_TIMEOUT_MS) {
     setPump(false);
     waterFault = FAULT_PUMP_TIMEOUT;
+  }
+
+  // 6. AUTO mode: water low -> start the pump by itself (it stops at WATER_FULL_PCT, step 4).
+  //    Never after a fault: a pump timeout waits for the farmer.
+  if (autoMode && waterLow && !pumpState && waterFault == FAULT_NONE) {
+    Serial.println("AUTO: water low, pump ON");
+    setPump(true);
   }
 }

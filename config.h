@@ -18,10 +18,11 @@
 
 // Water (Raghad) - Water Level Sensor Model S
 #define WATER_RAW_EMPTY    0         // analog reading (0-4095) when the tank is empty (calibrate on the real sensor)
-#define WATER_RAW_FULL     4095      // analog reading when the tank is full (calibrate on the real sensor)
+#define WATER_RAW_FULL     3700      // analog reading when the tank is full (calibrate on the real sensor)
 #define WATER_LOW_PCT      20        // below this: low-water alert
 #define WATER_FULL_PCT     95        // at this: tank full, pump turns OFF automatically
 #define PUMP_TIMEOUT_MS    120000UL  // pump may not run longer than 2 minutes
+#define AUTO_MODE_DEFAULT  1         // 1 = AUTO at start-up: pump ON below WATER_LOW_PCT, OFF at WATER_FULL_PCT
 
 // Fault codes (sent to ThingSpeak field 5)
 #define FAULT_NONE           0

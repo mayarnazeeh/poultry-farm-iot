@@ -100,11 +100,18 @@ void loop() {
   int fault = currentFault();
   updateAlarm(fault);
 
+  // Tell the dashboard at once when the pump changes by itself (AUTO, tank full, timeout, fault)
+  static int lastPumpState = -1;
+  if (pumpState != lastPumpState && mqtt.connected()) {
+    mqtt.publish(MQTT_STATE_TOPIC, pumpState ? "ON" : "OFF", true);
+    lastPumpState = pumpState;
+  }
+
   if (lastSend == 0 || millis() - lastSend >= SEND_INTERVAL_MS) {
     lastSend = millis();
-    Serial.printf("water=%d%%  bigFeeder=%d%% (%s)  smallFeeder=%d%%  pump=%d  feedLow=%d  fault=%d  wifi=%s\n",
-                  waterLevel, feedLevel, feedStatus.c_str(), trayLevel, pumpState, feedLow, fault,
+    Serial.printf("water=%d%%  bigFeeder=%d%% (%s)  smallFeeder=%d%%  pump=%d (%s)  feedLow=%d  fault=%d  wifi=%s\n",
+                  waterLevel, feedLevel, feedStatus.c_str(), trayLevel, pumpState, autoMode ? "AUTO" : "MANUAL", feedLow, fault,
                   WiFi.status() == WL_CONNECTED ? "online" : "OFFLINE");
-    sendToThingSpeak(waterLevel, feedLevel, pumpState, feedLow, fault);
+    sendToThingSpeak(waterLevel, feedLevel, pumpState, feedLow, fault, trayLevel);
   }
 }

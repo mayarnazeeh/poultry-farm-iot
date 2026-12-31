@@ -94,7 +94,7 @@ void feedSetup() {
   digitalWrite(TRAY_TRIG_PIN, LOW);
   digitalWrite(FEED_LED_PIN, LOW);
 
-  Serial.println("Feed System Initialized (2 sensors: hopper + tray)");
+  Serial.println("Feed System Initialized (2 sensors: big + small feeder)");
 }
 
 // ===== Update Feed System (called on every loop) =====
