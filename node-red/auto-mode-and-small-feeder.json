@@ -1,0 +1,143 @@
+[
+  {
+    "id": "cmt4",
+    "type": "comment",
+    "z": "tab_poultry",
+    "name": "AUTO / MANUAL mode + small feeder (field 6)",
+    "info": "",
+    "x": 220,
+    "y": 1040,
+    "wires": []
+  },
+  {
+    "id": "sw_mode",
+    "type": "ui-switch",
+    "z": "tab_poultry",
+    "name": "Auto mode switch",
+    "label": "Auto mode (pump runs by itself)",
+    "group": "grp_water",
+    "order": 4,
+    "width": 0,
+    "height": 0,
+    "passthru": false,
+    "topic": "mode",
+    "topicType": "str",
+    "style": "",
+    "className": "",
+    "layout": "row-spread",
+    "clickableArea": "switch",
+    "decouple": "false",
+    "onvalue": "AUTO",
+    "onvalueType": "str",
+    "onicon": "",
+    "oncolor": "",
+    "offvalue": "MANUAL",
+    "offvalueType": "str",
+    "officon": "",
+    "offcolor": "",
+    "x": 170,
+    "y": 1100,
+    "wires": [
+      [
+        "mqtt_mode_out"
+      ]
+    ]
+  },
+  {
+    "id": "mqtt_mode_out",
+    "type": "mqtt out",
+    "z": "tab_poultry",
+    "name": "Mode command",
+    "topic": "poultry-farm-3608602/pump/mode",
+    "qos": "1",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "broker1",
+    "x": 420,
+    "y": 1100,
+    "wires": []
+  },
+  {
+    "id": "mqtt_mode_in",
+    "type": "mqtt in",
+    "z": "tab_poultry",
+    "name": "Mode from ESP32",
+    "topic": "poultry-farm-3608602/pump/modestate",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "broker1",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 160,
+    "y": 1160,
+    "wires": [
+      [
+        "sw_mode"
+      ]
+    ]
+  },
+  {
+    "id": "fn_small",
+    "type": "function",
+    "z": "tab_poultry",
+    "name": "Small feeder (field 6)",
+    "func": "const d = msg.payload;\nif (!d || d.field6 === undefined || d.field6 === null) return null;\nreturn {payload: Number(d.field6)};",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 440,
+    "y": 1220,
+    "wires": [
+      [
+        "g_small"
+      ]
+    ]
+  },
+  {
+    "id": "g_small",
+    "type": "ui-gauge",
+    "z": "tab_poultry",
+    "name": "Small feeder level",
+    "group": "grp_feed",
+    "order": 3,
+    "width": 3,
+    "height": 3,
+    "gtype": "gauge-half",
+    "gstyle": "needle",
+    "title": "Small feeder",
+    "units": "%",
+    "icon": "",
+    "prefix": "",
+    "suffix": "",
+    "segments": [
+      {
+        "from": "0",
+        "color": "#e53935"
+      },
+      {
+        "from": "25",
+        "color": "#43a047"
+      }
+    ],
+    "min": 0,
+    "max": "100",
+    "sizeThickness": 16,
+    "sizeGap": 4,
+    "sizeKeyThickness": 8,
+    "styleRounded": true,
+    "styleGlow": false,
+    "className": "",
+    "x": 680,
+    "y": 1220,
+    "wires": []
+  }
+]
