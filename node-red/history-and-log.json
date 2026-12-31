@@ -1,0 +1,125 @@
+[
+  {
+    "id": "cmt3",
+    "type": "comment",
+    "z": "tab_poultry",
+    "name": "HISTORY: chart + local CSV log (one row per new entry)",
+    "info": "",
+    "x": 240,
+    "y": 860,
+    "wires": []
+  },
+  {
+    "id": "fn_hist",
+    "type": "function",
+    "z": "tab_poultry",
+    "name": "History + log",
+    "func": "// History chart + local data log (CSV database on the laptop)\n// Input: the latest ThingSpeak entry (same one the dashboard reads every 20 s)\nconst d = msg.payload;\nif (!d || d.entry_id === undefined) return null;\n\n// Skip an entry we already logged (the device may be offline)\nif (context.get(\"lastEntry\") === d.entry_id) return null;\ncontext.set(\"lastEntry\", d.entry_id);\n\nconst t = new Date(d.created_at).getTime();\nconst water = Number(d.field1), feed = Number(d.field2);\nconst pump = Number(d.field3), feedLow = Number(d.field4), fault = Number(d.field5);\n\n// Output 1: two points for the history chart\nconst chart = [\n  {topic: \"Water %\", payload: water, timestamp: t},\n  {topic: \"Feed %\",  payload: feed,  timestamp: t}\n];\n\n// Output 2: one CSV line for the local log file\nconst line = [d.created_at, d.entry_id, water, feed, pump, feedLow, fault].join(\",\");\nnode.status({fill: \"green\", shape: \"dot\", text: \"logged entry #\" + d.entry_id});\nreturn [chart, {payload: line}];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 920,
+    "wires": [
+      [
+        "chart_hist"
+      ],
+      [
+        "file_log"
+      ]
+    ]
+  },
+  {
+    "id": "chart_hist",
+    "type": "ui-chart",
+    "z": "tab_poultry",
+    "group": "grp_history",
+    "name": "Levels history",
+    "label": "Water and feed levels over time",
+    "order": 1,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "",
+    "xAxisProperty": "timestamp",
+    "xAxisPropertyType": "msg",
+    "xAxisType": "time",
+    "xAxisFormat": "",
+    "xAxisFormatType": "auto",
+    "yAxisLabel": "%",
+    "yAxisProperty": "payload",
+    "yAxisPropertyType": "msg",
+    "ymin": "0",
+    "ymax": "100",
+    "action": "append",
+    "stackSeries": false,
+    "pointShape": "circle",
+    "pointRadius": 4,
+    "showLegend": true,
+    "removeOlder": "6",
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#1e88e5",
+      "#fbc02d",
+      "#43a047",
+      "#e53935",
+      "#8e24aa",
+      "#00acc1",
+      "#fb8c00",
+      "#6d4c41",
+      "#546e7a"
+    ],
+    "textColor": [
+      "#666666"
+    ],
+    "textColorDefault": true,
+    "gridColor": [
+      "#e5e5e5"
+    ],
+    "gridColorDefault": true,
+    "width": 12,
+    "height": 6,
+    "className": "",
+    "interpolation": "linear",
+    "x": 660,
+    "y": 900,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "file_log",
+    "type": "file",
+    "z": "tab_poultry",
+    "name": "Save to readings.csv",
+    "filename": "C:\\poultry-farm\\readings.csv",
+    "filenameType": "str",
+    "appendNewline": true,
+    "createDir": true,
+    "overwriteFile": "false",
+    "encoding": "utf8",
+    "x": 670,
+    "y": 960,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "grp_history",
+    "type": "ui-group",
+    "name": "History",
+    "page": "page1",
+    "width": "12",
+    "height": "1",
+    "order": 4,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default"
+  }
+]
