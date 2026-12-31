@@ -36,11 +36,14 @@
       }
     },
     {
-      "type": "wokwi-potentiometer",
-      "id": "pot1",
+      "type": "chip-water-sensor",
+      "id": "water1",
       "top": 330,
       "left": 420,
-      "attrs": {}
+      "attrs": {
+        "level": "50",
+        "fault": "0"
+      }
     },
     {
       "type": "wokwi-relay-module",
@@ -111,6 +114,13 @@
       "attrs": {
         "volume": "0.2"
       }
+    },
+    {
+      "type": "chip-water-pump",
+      "id": "pump1",
+      "top": -330,
+      "left": 180,
+      "attrs": {}
     }
   ],
   "connections": [
@@ -187,19 +197,19 @@
       []
     ],
     [
-      "pot1:VCC",
+      "water1:VCC",
       "bb1:bp.8",
       "orange",
       []
     ],
     [
-      "pot1:GND",
+      "water1:GND",
       "bb1:bn.8",
       "black",
       []
     ],
     [
-      "pot1:SIG",
+      "water1:S",
       "bb1:9b.j",
       "violet",
       []
@@ -376,6 +386,24 @@
       "esp:19",
       "bb1:43t.e",
       "green",
+      []
+    ],
+    [
+      "relay1:COM",
+      "bb1:tp.10",
+      "red",
+      []
+    ],
+    [
+      "relay1:NO",
+      "pump1:VCC",
+      "red",
+      []
+    ],
+    [
+      "pump1:GND",
+      "bb1:tn.10",
+      "black",
       []
     ]
   ],
