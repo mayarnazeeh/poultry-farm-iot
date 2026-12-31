@@ -1,0 +1,10 @@
+{
+  "name": "Water Level Sensor",
+  "author": "Raghad",
+  "pins": ["S", "VCC", "GND"],
+  "controls": [
+    { "id": "level", "label": "Water level (%)", "type": "range", "min": 0, "max": 100, "step": 1 },
+    { "id": "fault", "label": "Sensor fault (0 = OK, 1 = fault)", "type": "range", "min": 0, "max": 1, "step": 1 }
+  ],
+  "display": { "width": 80, "height": 120 }
+}

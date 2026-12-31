@@ -1,0 +1,6 @@
+{
+  "name": "Water Pump 5V",
+  "author": "Raghad",
+  "pins": ["VCC", "GND"],
+  "display": { "width": 110, "height": 80 }
+}

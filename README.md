@@ -4,7 +4,7 @@ ESP32 system that monitors the drinking-water tank and two feeders (big and smal
 It alerts the farmer when water or feed is low, runs the pump automatically in AUTO mode (ON below 20%, OFF at 95%),
 detects sensor faults, and lets the farmer switch the pump on or off remotely from a Node-RED dashboard over MQTT.
 
-- **Simulation:** Wokwi – https://wokwi.com/projects/482403502759913473
+- **Simulation:** Wokwi – https://wokwi.com/projects/484937745036652545
 - **IoT platform:** ThingSpeak channel 3608602 (public view), data sent over HTTP
 - **Control:** MQTT (HiveMQ public broker; local Eclipse Mosquitto broker with a bridge)
 - **Dashboard:** Node-RED + Dashboard 2.0
@@ -45,7 +45,7 @@ Relay/pump, LEDs, buzzer <-------- ESP32 <==MQTT pump/cmd, pump/state==> MQTT br
 | HC-SR04 #1 (big feeder) | Trig 5, Echo 18 |
 | HC-SR04 #2 (small feeder) | Trig 21, Echo 19 |
 | Yellow LED (feed low) | 25 |
-| Water sensor (potentiometer in Wokwi) | 34 |
+| Water sensor (custom chip in Wokwi) | 34 |
 | Pump relay | 26 |
 | Blue LED (pump on) | 32 |
 | Buzzer | 27 |
